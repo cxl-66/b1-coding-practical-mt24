@@ -2,6 +2,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import numpy as np
 import matplotlib.pyplot as plt
+import pandas as pd
 from .terrain import generate_reference_and_limits
 
 class Submarine:
@@ -75,8 +76,35 @@ class Mission:
 
     @classmethod
     def from_csv(cls, file_name: str):
+        # Read CSV with pandas (expects columns named reference, cave_height, cave_depth
+        # or will use the first three numeric-convertible columns)
+        df = pd.read_csv(file_name)
+        cols_lower = [c.lower() for c in df.columns]
+
+        if {'reference', 'cave_height', 'cave_depth'}.issubset(set(cols_lower)):
+            # map requested names back to actual column names (preserve case if present)
+            col_map = {name: df.columns[cols_lower.index(name)] for name in ['reference', 'cave_height', 'cave_depth']}
+            reference = pd.to_numeric(df[col_map['reference']], errors='coerce').to_numpy(dtype=float)
+            cave_height = pd.to_numeric(df[col_map['cave_height']], errors='coerce').to_numpy(dtype=float)
+            cave_depth = pd.to_numeric(df[col_map['cave_depth']], errors='coerce').to_numpy(dtype=float)
+        else:
+            # fallback: take the first three columns converted to numeric
+            numeric = df.apply(pd.to_numeric, errors='coerce')
+            if numeric.shape[1] < 3:
+                raise ValueError(f"Expected at least 3 columns in {file_name}")
+            reference = numeric.iloc[:, 0].to_numpy(dtype=float)
+            cave_height = numeric.iloc[:, 1].to_numpy(dtype=float)
+            cave_depth = numeric.iloc[:, 2].to_numpy(dtype=float)
+
+        # Basic validation
+        if not (reference.size == cave_height.size == cave_depth.size):
+            raise ValueError("Parsed columns have differing lengths")
+        if np.isnan(reference).any() or np.isnan(cave_height).any() or np.isnan(cave_depth).any():
+            raise ValueError("CSV contains non-numeric or missing values after parsing")
+
+        return cls(reference, cave_height, cave_depth)
         # You are required to implement this method
-        pass
+        #pass
 
 
 class ClosedLoop:
