@@ -25,3 +25,27 @@ class PDController:
         # Store error for next step
         self.prev_error = error
         return u
+    
+class PIDController:
+    """Proportional–Integral–Derivative (PID) Controller."""
+
+    def __init__(self, kp: float, ki: float, kd: float):
+        self.kp = kp
+        self.ki = ki
+        self.kd = kd
+        self.prev_error = 0.0
+        self.integral = 0.0
+
+    def reset(self):
+        """Reset integral and derivative terms."""
+        self.prev_error = 0.0
+        self.integral = 0.0
+
+    def control_action(self, reference: float, measurement: float) -> float:
+        """Compute PID control output."""
+        error = reference - measurement
+        self.integral += error
+        derivative = error - self.prev_error
+        u = self.kp * error + self.ki * self.integral + self.kd * derivative
+        self.prev_error = error
+        return u
