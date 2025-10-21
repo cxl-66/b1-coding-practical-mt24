@@ -112,8 +112,7 @@ class ClosedLoop:
         self.plant = plant
         self.controller = controller
 
-    def simulate(self,  mission: Mission, disturbances: np.ndarray) -> Trajectory:
-
+    def simulate(self, mission: Mission, disturbances: np.ndarray) -> Trajectory:
         T = len(mission.reference)
         if len(disturbances) < T:
             raise ValueError("Disturbances must be at least as long as mission duration")
@@ -121,14 +120,25 @@ class ClosedLoop:
         positions = np.zeros((T, 2))
         actions = np.zeros(T)
         self.plant.reset_state()
+        self.controller.reset()  # make sure controller starts fresh
 
         for t in range(T):
+            # Log current position
             positions[t] = self.plant.get_position()
+
+            # Get current measured depth
             observation_t = self.plant.get_depth()
-            # Call your controller here
+
+            # Compute control action using controller
+            reference_t = mission.reference[t]
+            actions[t] = self.controller.control_action(reference_t, observation_t)
+
+            # Update the submarine’s state with the control and disturbance
             self.plant.transition(actions[t], disturbances[t])
 
+        # Return trajectory (and optionally actions if you want to analyze them)
         return Trajectory(positions)
+
         
     def simulate_with_random_disturbances(self, mission: Mission, variance: float = 0.5) -> Trajectory:
         disturbances = np.random.normal(0, variance, len(mission.reference))
